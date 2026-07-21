@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>بازی مدارهای الکتریکی - علوم پایه چهارم</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Animate.css -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+
+  <!-- Howler.js برای افکت‌های صوتی -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.3/howler.min.js"></script>
+
+  <!-- Interact.js برای Drag and Drop -->
+  <script src="https://cdn.jsdelivr.net/npm/interactjs/dist/interact.min.js"></script>
+
+  <!-- Alpine.js -->
+  <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js" defer></script>
+
+  <!-- فونت وزیرمتن -->
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+
+  <style>
+    body {
+      font-family: 'Vazirmatn', sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    .draggable-card {
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+      position: relative;
+      z-index: 20;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .draggable-card.is-dragging {
+      cursor: grabbing;
+      z-index: 9999 !important;
+      scale: 1.1;
+      box-shadow: 0 0 25px rgba(6, 182, 212, 0.6);
+    }
+
+    .dropzone {
+      transition: all 0.25s ease;
+    }
+
+    .drop-active {
+      border-style: dashed !important;
+      border-color: #38bdf8 !important;
+    }
+
+    .drop-target {
+      scale: 1.05;
+      background-color: rgba(56, 189, 248, 0.15) !important;
+    }
+
+    /* درخشش لامپ */
+    .bulb-glow {
+      filter: drop-shadow(0 0 15px #facc15) drop-shadow(0 0 30px #eab308);
+      animation: pulseGlow 1.5s infinite alternate;
+    }
+
+    @keyframes pulseGlow {
+      0% { filter: drop-shadow(0 0 10px #facc15); }
+      100% { filter: drop-shadow(0 0 25px #facc15) drop-shadow(0 0 40px #eab308); }
+    }
+
+    /* انیمیشن چرخش پنکه */
+    .fan-spin {
+      animation: spinFan 0.4s linear infinite;
+      filter: drop-shadow(0 0 12px #38bdf8);
+    }
+
+    @keyframes spinFan {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* انیمیشن جریان برق در سیم‌ها */
+    .wire-active {
+      stroke: #38bdf8;
+      stroke-dasharray: 8;
+      animation: dash 0.8s linear infinite;
+    }
+
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -16;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-2 sm:p-4" x-data="circuitGame()" x-init="initGame()">
+
+  <!-- کانتینر اصلی -->
+  <div class="w-full max-w-4xl bg-slate-900 border border-cyan-500/30 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden relative flex flex-col justify-between min-h-[690px]">
+
+    <!-- هدر بازی -->
+    <div class="bg-gradient-to-r from-blue-900 via-indigo-800 to-cyan-900 p-3 sm:p-4 text-white flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-cyan-500/30 shadow-md">
+      <div class="text-center sm:text-right">
+        <h1 class="text-base sm:text-2xl font-black flex items-center justify-center sm:justify-start gap-2">
+          <span>⚡💡🌀</span>
+          <span>کارگاه مدارهای الکتریکی (علوم پایه چهارم)</span>
+        </h1>
+        <p class="text-[11px] sm:text-xs text-cyan-200 mt-1">
+          قطعات (باتری، کلید، لامپ یا پنکه) را روی بورد بچینید و مدار بسازید!
+        </p>
+      </div>
+
+      <!-- تب‌های تغییر نوع مدار -->
+      <div class="flex items-center bg-slate-950/80 p-1 rounded-xl border border-cyan-500/30 text-xs font-bold gap-1">
+        <button @click="switchMode('series')" :class="currentMode === 'series' ? 'bg-cyan-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'" class="px-3 py-1.5 rounded-lg transition">
+          مدار متوالی 🔗
+        </button>
+        <button @click="switchMode('parallel')" :class="currentMode === 'parallel' ? 'bg-amber-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'" class="px-3 py-1.5 rounded-lg transition">
+          مدار موازی 🪜
+        </button>
+      </div>
+    </div>
+
+    <!-- هدر شناسنامه توسعه‌دهنده -->
+    <div class="mx-3 sm:mx-6 mt-3 p-2.5 bg-slate-850/80 rounded-xl border border-cyan-500/30 flex flex-col sm:flex-row justify-between items-center gap-2.5 relative z-10 text-xs shadow-inner">
+      <div class="text-center sm:text-right">
+        <span class="text-slate-400">طراح و توسعه دهنده:</span>
+        <span class="text-cyan-400 font-extrabold mr-1">محمد لبافی</span>
+        <span class="text-[10px] text-slate-400 block sm:inline sm:mr-2">(آموزگار و برنامه‌نویس ارشد وب)</span>
+      </div>
+
+      <!-- دکمه لینک اختصاصی -->
+      <a href="https://civilica.com/p/623355/" target="_blank" rel="noopener noreferrer" 
+         class="inline-flex items-center justify-center gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-black px-3 py-1.5 rounded-lg shadow-md hover:shadow-cyan-500/20 text-[11px] transition active:scale-95 w-full sm:w-auto">
+        <span>👨‍💻 مشاهده رزومه و مقالات توسعه‌دهنده</span>
+        <span class="text-xs">↗</span>
+      </a>
+    </div>
+
+    <!-- منطقه اصلی شبیه‌ساز مدار -->
+    <div class="p-3 sm:p-6 flex-1 flex flex-col justify-between gap-4 relative">
+
+      <!-- بورد آزمایشگاهی مدار -->
+      <div class="bg-slate-950/90 rounded-2xl border-2 border-slate-800 p-4 min-h-[310px] flex flex-col items-center justify-center relative shadow-inner overflow-hidden">
+        
+        <!-- توضیحات راهنما بالای بورد -->
+        <div class="absolute top-3 right-4 text-xs font-bold text-slate-400 flex items-center gap-2">
+          <span>نوع مدار:</span>
+          <span class="text-cyan-400 font-extrabold" x-text="currentMode === 'series' ? 'متوالی (پشت سر هم)' : 'موازی (شاخه به شاخه)'"></span>
+        </div>
+
+        <!-- تخته سیم‌کشی و جایگاه‌ها -->
+        <div class="w-full max-w-lg h-60 relative flex items-center justify-center">
+
+          <!-- سیم‌های گرافیکی SVG -->
+          <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 400 200">
+            <!-- خطوط سیم مدار متوالی -->
+            <template x-if="currentMode === 'series'">
+              <g>
+                <path d="M 50 100 L 100 100" :class="isCircuitComplete ? 'wire-active' : ''" stroke="#475569" stroke-width="4" fill="none"/>
+                <path d="M 160 100 L 240 100" :class="isCircuitComplete ? 'wire-active' : ''" stroke="#475569" stroke-width="4" fill="none"/>
+                <path d="M 300 100 L 350 100 L 350 170 L 50 170 L 50 100" :class="isCircuitComplete ? 'wire-active' : ''" stroke="#475569" stroke-width="4" fill="none"/>
+              </g>
+            </template>
+
+            <!-- خطوط سیم مدار موازی -->
+            <template x-if="currentMode === 'parallel'">
+              <g>
+                <path d="M 80 100 L 130 100 L 130 60 L 270 60 L 270 100 L 320 100 L 320 170 L 80 170 L 80 100" :class="isCircuitComplete ? 'wire-active' : ''" stroke="#475569" stroke-width="4" fill="none"/>
+                <path d="M 130 100 L 130 140 L 270 140 L 270 100" :class="isCircuitComplete ? 'wire-active' : ''" stroke="#475569" stroke-width="4" fill="none"/>
+              </g>
+            </template>
+          </svg>
+
+          <!-- جایگاه‌های رهاسازی (Dropzones) در مدار متوالی -->
+          <template x-if="currentMode === 'series'">
+            <div class="w-full flex justify-between items-center px-4 relative z-10">
+              
+              <!-- ۱. باتری -->
+              <div id="drop-battery" data-accept="battery" class="dropzone w-20 h-20 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400">
+                <template x-if="placedParts.battery">
+                  <div class="flex flex-col items-center">
+                    <span class="text-3xl">🔋</span>
+                    <span class="text-[10px] text-amber-400 font-bold mt-1">باتری</span>
+                  </div>
+                </template>
+                <template x-if="!placedParts.battery">
+                  <span>محل باتری</span>
+                </template>
+              </div>
+
+              <!-- ۲. کلید -->
+              <div id="drop-switch" data-accept="switch" class="dropzone w-20 h-20 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400">
+                <template x-if="placedParts.switch">
+                  <button @click="toggleSwitch()" class="flex flex-col items-center active:scale-95 transition">
+                    <span class="text-3xl" x-text="switchOpen ? '🔘' : '🔴'"></span>
+                    <span class="text-[10px] font-bold mt-1" :class="switchOpen ? 'text-emerald-400' : 'text-rose-400'" x-text="switchOpen ? 'کلید (بسته)' : 'کلید (باز)'"></span>
+                  </button>
+                </template>
+                <template x-if="!placedParts.switch">
+                  <span>محل کلید</span>
+                </template>
+              </div>
+
+              <!-- ۳. مصرف‌کننده (لامپ یا پنکه) -->
+              <div id="drop-device1" data-accept="device" class="dropzone w-20 h-20 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400">
+                <template x-if="placedParts.device1">
+                  <div class="flex flex-col items-center">
+                    <template x-if="placedParts.device1 === 'bulb'">
+                      <span class="text-3xl" :class="isCircuitComplete ? 'bulb-glow' : 'opacity-40'">💡</span>
+                    </template>
+                    <template x-if="placedParts.device1 === 'fan'">
+                      <span class="text-3xl inline-block" :class="isCircuitComplete ? 'fan-spin' : 'opacity-40'">🌀</span>
+                    </template>
+                    <span class="text-[10px] text-cyan-300 font-bold mt-1" x-text="placedParts.device1 === 'bulb' ? 'لامپ' : 'پنکه'"></span>
+                  </div>
+                </template>
+                <template x-if="!placedParts.device1">
+                  <span class="text-[10px] text-center">لامپ / پنکه</span>
+                </template>
+              </div>
+
+            </div>
+          </template>
+
+          <!-- جایگاه‌های رهاسازی در مدار موازی -->
+          <template x-if="currentMode === 'parallel'">
+            <div class="w-full h-full relative z-10 flex flex-col justify-between py-2 px-8">
+              <div class="flex justify-between items-center">
+                <!-- مصرف‌کننده ۱ (شاخه بالا) -->
+                <div id="drop-p-device1" data-accept="device1" class="dropzone w-16 h-16 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400 mx-auto">
+                  <template x-if="placedParts.device1">
+                    <div class="flex flex-col items-center">
+                      <template x-if="placedParts.device1 === 'bulb'">
+                        <span class="text-2xl" :class="isCircuitComplete ? 'bulb-glow' : 'opacity-40'">💡</span>
+                      </template>
+                      <template x-if="placedParts.device1 === 'fan'">
+                        <span class="text-2xl inline-block" :class="isCircuitComplete ? 'fan-spin' : 'opacity-40'">🌀</span>
+                      </template>
+                      <span class="text-[9px] text-cyan-300 font-bold" x-text="placedParts.device1 === 'bulb' ? 'لامپ ۱' : 'پنکه ۱'"></span>
+                    </div>
+                  </template>
+                  <template x-if="!placedParts.device1">
+                    <span class="text-[9px] text-center">شاخه بالا</span>
+                  </template>
+                </div>
+              </div>
+
+              <div class="flex justify-between items-center my-auto">
+                <!-- باتری (وسط چپ) -->
+                <div id="drop-p-battery" data-accept="battery" class="dropzone w-16 h-16 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400">
+                  <template x-if="placedParts.battery">
+                    <div class="flex flex-col items-center">
+                      <span class="text-2xl">🔋</span>
+                      <span class="text-[9px] text-amber-400 font-bold">باتری</span>
+                    </div>
+                  </template>
+                  <template x-if="!placedParts.battery">
+                    <span class="text-[10px]">باتری</span>
+                  </template>
+                </div>
+
+                <!-- کلید (وسط راست) -->
+                <div id="drop-p-switch" data-accept="switch" class="dropzone w-16 h-16 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400">
+                  <template x-if="placedParts.switch">
+                    <button @click="toggleSwitch()" class="flex flex-col items-center active:scale-95 transition">
+                      <span class="text-2xl" x-text="switchOpen ? '🔘' : '🔴'"></span>
+                      <span class="text-[9px] font-bold" :class="switchOpen ? 'text-emerald-400' : 'text-rose-400'" x-text="switchOpen ? 'بسته' : 'باز'"></span>
+                    </button>
+                  </template>
+                  <template x-if="!placedParts.switch">
+                    <span class="text-[10px]">کلید</span>
+                  </template>
+                </div>
+              </div>
+
+              <div class="flex justify-between items-center">
+                <!-- مصرف‌کننده ۲ (شاخه پایین) -->
+                <div id="drop-p-device2" data-accept="device2" class="dropzone w-16 h-16 bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-xl flex flex-col items-center justify-center text-xs text-slate-400 mx-auto">
+                  <template x-if="placedParts.device2">
+                    <div class="flex flex-col items-center">
+                      <template x-if="placedParts.device2 === 'bulb'">
+                        <span class="text-2xl" :class="isCircuitComplete ? 'bulb-glow' : 'opacity-40'">💡</span>
+                      </template>
+                      <template x-if="placedParts.device2 === 'fan'">
+                        <span class="text-2xl inline-block" :class="isCircuitComplete ? 'fan-spin' : 'opacity-40'">🌀</span>
+                      </template>
+                      <span class="text-[9px] text-cyan-300 font-bold" x-text="placedParts.device2 === 'bulb' ? 'لامپ ۲' : 'پنکه ۲'"></span>
+                    </div>
+                  </template>
+                  <template x-if="!placedParts.device2">
+                    <span class="text-[9px] text-center">شاخه پایین</span>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </template>
+
+        </div>
+
+        <!-- پیام آموزشی وضعیت مدار -->
+        <div class="mt-4 p-2.5 rounded-xl border w-full text-center text-xs font-bold transition-all"
+             :class="isCircuitComplete ? 'bg-emerald-950/80 border-emerald-500/50 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'">
+          <template x-if="!isCircuitComplete">
+            <span>⚠️ مدار کامل نیست! قطعات را روی بورد قرار داده و کلید را ببندید.</span>
+          </template>
+          <template x-if="isCircuitComplete">
+            <span>🎉 عالیه! انرژی الکتریکی باعث کار افتادن وسایل مدار شد.</span>
+          </template>
+        </div>
+
+      </div>
+
+      <!-- جعبه ابزار قطعات قابل درگ -->
+      <div class="bg-slate-950/80 rounded-2xl border border-slate-800 p-3 flex flex-col items-center justify-center gap-2">
+        <span class="text-[11px] text-slate-400 font-bold">جعبه قطعات الکتریکی (بکشید و در بورد رها کنید):</span>
+
+        <div class="flex items-center justify-center gap-3 sm:gap-6 pt-1 flex-wrap">
+          
+          <!-- ۱. باتری -->
+          <div id="tool-battery" data-type="battery" :class="placedParts.battery ? 'opacity-30 pointer-events-none' : ''" class="draggable-card bg-slate-800 border-2 border-cyan-500/50 hover:border-cyan-400 rounded-xl p-2 flex flex-col items-center justify-center gap-1 w-18 sm:w-22 shadow-md">
+            <span class="text-2xl sm:text-3xl">🔋</span>
+            <span class="text-[10px] font-black text-cyan-300">باتری</span>
+          </div>
+
+          <!-- ۲. کلید -->
+          <div id="tool-switch" data-type="switch" :class="placedParts.switch ? 'opacity-30 pointer-events-none' : ''" class="draggable-card bg-slate-800 border-2 border-cyan-500/50 hover:border-cyan-400 rounded-xl p-2 flex flex-col items-center justify-center gap-1 w-18 sm:w-22 shadow-md">
+            <span class="text-2xl sm:text-3xl">🔘</span>
+            <span class="text-[10px] font-black text-cyan-300">کلید</span>
+          </div>
+
+          <!-- ۳. لامپ -->
+          <div id="tool-bulb" data-type="bulb" class="draggable-card bg-slate-800 border-2 border-cyan-500/50 hover:border-cyan-400 rounded-xl p-2 flex flex-col items-center justify-center gap-1 w-18 sm:w-22 shadow-md">
+            <span class="text-2xl sm:text-3xl">💡</span>
+            <span class="text-[10px] font-black text-cyan-300">لامپ</span>
+          </div>
+
+          <!-- ۴. پنکه چرخان -->
+          <div id="tool-fan" data-type="fan" class="draggable-card bg-slate-800 border-2 border-cyan-500/50 hover:border-cyan-400 rounded-xl p-2 flex flex-col items-center justify-center gap-1 w-18 sm:w-22 shadow-md">
+            <span class="text-2xl sm:text-3xl">🌀</span>
+            <span class="text-[10px] font-black text-cyan-300">پنکه (موتور)</span>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- فوتر -->
+    <div class="bg-slate-950 border-t border-slate-800 px-4 py-2 text-center text-[11px] text-slate-400 flex justify-between items-center">
+      <span>محتوای آموزشی علوم تجربی پایه چهارم ابتدایی</span>
+      <span>طراحی و توسعه: <strong class="text-cyan-400 font-bold">محمد لبافی</strong></span>
+    </div>
+
+    <!-- پیام Toast -->
+    <div id="feedback-toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-sm text-center transition-all"></div>
+
+  </div>
+
+  <script>
+    const sounds = {
+      click: new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3'], volume: 0.5 }),
+      light: new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3'], volume: 0.7 }),
+      error: new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/2572/2572-preview.mp3'], volume: 0.5 })
+    };
+
+    function circuitGame() {
+      return {
+        currentMode: 'series', 
+        placedParts: {
+          battery: false,
+          switch: false,
+          device1: null, // null یا 'bulb' یا 'fan'
+          device2: null  // در حالت موازی
+        },
+        switchOpen: false,
+
+        get isCircuitComplete() {
+          if (this.currentMode === 'series') {
+            return this.placedParts.battery && this.placedParts.switch && this.placedParts.device1 && this.switchOpen;
+          } else {
+            return this.placedParts.battery && this.placedParts.switch && (this.placedParts.device1 || this.placedParts.device2) && this.switchOpen;
+          }
+        },
+
+        initGame() {
+          this.resetBoard();
+          this.$nextTick(() => {
+            this.setupInteractJS();
+          });
+        },
+
+        switchMode(mode) {
+          sounds.click.play();
+          this.currentMode = mode;
+          this.resetBoard();
+        },
+
+        resetBoard() {
+          this.placedParts = { battery: false, switch: false, device1: null, device2: null };
+          this.switchOpen = false;
+        },
+
+        toggleSwitch() {
+          sounds.click.play();
+          this.switchOpen = !this.switchOpen;
+          if (this.isCircuitComplete) {
+            sounds.light.play();
+            this.showToast('⚡ مدار وصل شد و وسایل شروع به کار کردند!', 'success');
+          }
+        },
+
+        setupInteractJS() {
+          interact('.draggable-card').unset();
+
+          interact('.draggable-card').draggable({
+            inertia: true,
+            modifiers: [
+              interact.modifiers.restrictRect({
+                restriction: 'body',
+                endOnly: true
+              })
+            ],
+            autoScroll: true,
+            listeners: {
+              start: (event) => {
+                event.target.classList.add('is-dragging');
+              },
+              move: this.dragMoveListener,
+              end: (event) => {
+                event.target.classList.remove('is-dragging');
+                if (!event.relatedTarget) {
+                  this.resetPosition(event.target);
+                }
+              }
+            }
+          });
+
+          interact('.dropzone').dropzone({
+            accept: '.draggable-card',
+            overlap: 0.35,
+            ondragenter: (event) => {
+              event.target.classList.add('drop-target');
+              event.relatedTarget.classList.add('drop-active');
+            },
+            ondragleave: (event) => {
+              event.target.classList.remove('drop-target');
+              event.relatedTarget.classList.remove('drop-active');
+            },
+            ondrop: (event) => {
+              const cardEl = event.relatedTarget;
+              const dropEl = event.target;
+
+              const cardType = cardEl.getAttribute('data-type');
+              const dropAccept = dropEl.getAttribute('data-accept');
+
+              // بررسی تطابق جاگذاری قطعات
+              let isMatch = false;
+
+              if (dropAccept === 'battery' && cardType === 'battery') {
+                this.placedParts.battery = true;
+                isMatch = true;
+              } else if (dropAccept === 'switch' && cardType === 'switch') {
+                this.placedParts.switch = true;
+                isMatch = true;
+              } else if ((dropAccept === 'device' || dropAccept === 'device1') && (cardType === 'bulb' || cardType === 'fan')) {
+                this.placedParts.device1 = cardType;
+                isMatch = true;
+              } else if (dropAccept === 'device2' && (cardType === 'bulb' || cardType === 'fan')) {
+                this.placedParts.device2 = cardType;
+                isMatch = true;
+              }
+
+              if (isMatch) {
+                sounds.click.play();
+                this.showToast('قطعه با موفقیت در مدار قرار گرفت ⚡', 'success');
+                this.resetPosition(cardEl);
+
+                if (this.isCircuitComplete) {
+                  sounds.light.play();
+                }
+              } else {
+                sounds.error.play();
+                this.showToast('این قطعه مناسب این بخش از مدار نیست! 🤔', 'error');
+                this.resetPosition(cardEl);
+              }
+
+              dropEl.classList.remove('drop-target');
+            }
+          });
+        },
+
+        dragMoveListener(event) {
+          const target = event.target;
+          const x = (parseFloat(target.getAttribute('data-x')) || 0) + event.dx;
+          const y = (parseFloat(target.getAttribute('data-y')) || 0) + event.dy;
+
+          target.style.transform = `translate(${x}px, ${y}px)`;
+          target.setAttribute('data-x', x);
+          target.setAttribute('data-y', y);
+        },
+
+        resetPosition(target) {
+          target.style.transform = 'translate(0px, 0px)';
+          target.removeAttribute('data-x');
+          target.removeAttribute('data-y');
+        },
+
+        showToast(message, type) {
+          const toast = document.getElementById('feedback-toast');
+          toast.innerText = message;
+          toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl font-black text-sm text-center transition-all animate__animated animate__fadeInUp ${
+            type === 'success' ? 'bg-cyan-600 text-white' : 'bg-rose-600 text-white'
+          }`;
+
+          setTimeout(() => {
+            toast.classList.replace('animate__fadeInUp', 'animate__fadeOutDown');
+          }, 1300);
+        }
+      };
+    }
+  </script>
+</body>
+</html>
